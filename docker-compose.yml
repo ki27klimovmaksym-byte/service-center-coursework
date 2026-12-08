@@ -1,0 +1,45 @@
+name: service-center-coursework
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: service_center
+      POSTGRES_USER: service_center
+      POSTGRES_PASSWORD: local_service_center
+      APP_GATEWAY_PASSWORD: ${SERVICE_CENTER_API_DB_PASSWORD:-local_service_gateway}
+      POSTGRES_INITDB_ARGS: "--auth-local=trust --auth-host=scram-sha-256"
+      TZ: Europe/Kyiv
+    ports:
+      - "127.0.0.1:${SERVICE_CENTER_DB_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./tests:/tests:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "service_center", "-d", "service_center"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    profiles: ["api"]
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_NAME: service_center
+      DB_USER: app_gateway
+      DB_PASSWORD: ${SERVICE_CENTER_API_DB_PASSWORD:-local_service_gateway}
+    ports:
+      - "127.0.0.1:${SERVICE_CENTER_API_PORT:-58000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
