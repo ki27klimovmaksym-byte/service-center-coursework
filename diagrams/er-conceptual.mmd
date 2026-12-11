@@ -1,0 +1,19 @@
+erDiagram
+    CLIENT ||--o{ REPAIR : submits
+    LAPTOP_MODEL ||--o{ DEVICE : describes
+    DEVICE ||--o{ REPAIR : needs
+    MASTER o|--o{ REPAIR : handles
+    REPAIR ||--o{ DIAGNOSTIC : records
+    REPAIR ||--o{ ESTIMATE_VERSION : versions
+    ESTIMATE_VERSION ||--o{ ESTIMATE_ITEM : contains
+    REPAIR ||--o{ RESERVATION : requests
+    PART ||--o{ RESERVATION : reserved_as
+    PART ||--o{ STOCK_BATCH : received_in
+    RESERVATION ||--o| INSTALLATION : becomes
+    INSTALLATION ||--o{ BATCH_ALLOCATION : consumes
+    STOCK_BATCH ||--o{ BATCH_ALLOCATION : supplies
+    REPAIR ||--o{ SERVICE_LINE : includes
+    SERVICE ||--o{ SERVICE_LINE : specifies
+    INSTALLATION o|--o{ WARRANTY_CLAIM : supports
+    SERVICE_LINE o|--o{ WARRANTY_CLAIM : supports
+    REPAIR ||--o| WARRANTY_CLAIM : records

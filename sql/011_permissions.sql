@@ -8,16 +8,26 @@ BEGIN
         'app_receptionist', 'app_master', 'app_warehouse', 'app_readonly', 'app_routine_owner'
     ] LOOP
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = v_role) THEN
-            EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS', v_role);
+            EXECUTE format('CREATE ROLE %I NOLOGIN', v_role);
         END IF;
     END LOOP;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_gateway') THEN
-        CREATE ROLE app_gateway LOGIN NOSUPERUSER NOBYPASSRLS;
+        CREATE ROLE app_gateway LOGIN;
+    END IF;
+END;
+$$;
+
+-- A managed PostgreSQL administrator must be able to SET ROLE to transfer routine ownership.
+DO $$
+BEGIN
+    IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        EXECUTE format('GRANT app_routine_owner TO %I', current_user);
     END IF;
 END;
 $$;
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT CREATE ON SCHEMA public TO app_routine_owner;
 GRANT USAGE ON SCHEMA public TO app_receptionist, app_master, app_warehouse, app_readonly, app_routine_owner, app_gateway;
 
 CREATE TABLE app_master_identities (

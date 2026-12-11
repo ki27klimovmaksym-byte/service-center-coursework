@@ -1,0 +1,19 @@
+\set ON_ERROR_STOP on
+BEGIN;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'teacher_ro') THEN
+        CREATE ROLE teacher_ro LOGIN;
+    END IF;
+END;
+$$;
+
+SELECT format('GRANT CONNECT ON DATABASE %I TO teacher_ro', current_database()) \gexec
+GRANT USAGE ON SCHEMA public TO teacher_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO teacher_ro;
+REVOKE ALL ON api_employees, idempotency_keys, app_master_identities FROM teacher_ro;
+
+DROP POLICY IF EXISTS diagnostics_teacher_read ON diagnostics;
+CREATE POLICY diagnostics_teacher_read ON diagnostics
+    FOR SELECT TO teacher_ro USING (true);
+COMMIT;

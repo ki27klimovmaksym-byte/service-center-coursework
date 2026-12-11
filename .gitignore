@@ -9,4 +9,5 @@ __pycache__/
 *.docx
 *.doc
 *.pdf
+!/docs/prezentatsiia.pdf
 /GPT.md

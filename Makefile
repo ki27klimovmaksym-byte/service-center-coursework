@@ -1,26 +1,29 @@
-.PHONY: up migrate reset-db test test-lock api test-api bench test-stock-mixed
+.PHONY: local-env up migrate reset-db test test-lock api test-api bench test-stock-mixed
 
 up: migrate
 
-migrate:
+local-env:
+	python3 scripts/local_env.py
+
+migrate: local-env
 	docker compose up -d --wait db
-	docker compose exec -T db psql -X -U service_center -d service_center -f - < scripts/migrate.psql
+	docker compose exec -T db psql -X -U service_center -d service_center -f /project/scripts/migrate.psql
 
 # Видаляє том PostgreSQL лише цього compose-проєкту.
-reset-db:
+reset-db: local-env
 	docker compose --profile api down --volumes
 	$(MAKE) up
 
 test: migrate
 	docker compose exec -T db psql -X -U service_center -d service_center -v ON_ERROR_STOP=1 -f /tests/test_golden_path.sql -f /tests/test_phase2.sql -f /tests/test_integration_audit.sql -f /tests/test_architecture.sql -f /tests/test_employee_and_warranty.sql
 
-test-lock:
+test-lock: local-env
 	python3 tests/test_concurrent_reservations.py
 
 api: migrate
 	docker compose --profile api up -d --build --wait api
 
-test-api:
+test-api: local-env
 	@set -eu; \
 	export COMPOSE_PROJECT_NAME=service-center-api-test-$$$$; \
 	export SERVICE_CENTER_DB_PORT=$${SERVICE_CENTER_TEST_DB_PORT:-55433}; \
@@ -29,7 +32,7 @@ test-api:
 	make api; \
 	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 tests/test_api.py
 
-bench:
+bench: local-env
 	@set -eu; \
 	export COMPOSE_PROJECT_NAME=service-center-bench-$$$$; \
 	export SERVICE_CENTER_DB_PORT=$${SERVICE_CENTER_BENCH_DB_PORT:-55435}; \
@@ -37,7 +40,7 @@ bench:
 	make up; \
 	docker compose exec -T db psql -X -U service_center -d service_center -v ON_ERROR_STOP=1 -f /tests/benchmark_load.sql
 
-test-stock-mixed:
+test-stock-mixed: local-env
 	@set -eu; \
 	export COMPOSE_PROJECT_NAME=service-center-mixed-$$$$; \
 	export SERVICE_CENTER_DB_PORT=$${SERVICE_CENTER_MIXED_DB_PORT:-55437}; \

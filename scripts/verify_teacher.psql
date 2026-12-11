@@ -1,0 +1,25 @@
+\set ON_ERROR_STOP on
+
+DO $$
+BEGIN
+    IF current_user <> 'teacher_ro' THEN
+        RAISE EXCEPTION 'Підключіться як teacher_ro';
+    END IF;
+    IF NOT EXISTS (SELECT FROM diagnostics)
+       OR has_table_privilege('public.api_employees', 'SELECT')
+       OR has_table_privilege('public.idempotency_keys', 'SELECT')
+       OR has_table_privilege('public.app_master_identities', 'SELECT')
+       OR has_schema_privilege('public', 'CREATE') THEN
+        RAISE EXCEPTION 'Некоректні права teacher_ro';
+    END IF;
+
+    BEGIN
+        INSERT INTO clients (full_name, phone) VALUES ('Перевірка дозволів', '0000000000');
+        RAISE EXCEPTION 'Роль teacher_ro має право запису';
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'INSERT відхилено, SQLSTATE %', SQLSTATE;
+    END;
+END;
+$$;
+
+SELECT count(*) AS repair_count FROM repair_orders;

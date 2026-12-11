@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant A as Сесія А
+    participant B as Сесія Б
+    participant P as PostgreSQL
+    A->>P: BEGIN і sp_reserve_part для останнього SSD
+    P-->>A: Резерв створено, складський рядок заблоковано
+    B->>P: BEGIN і sp_reserve_part для того самого SSD
+    Note over B,P: SELECT FOR UPDATE очікує завершення А
+    A->>P: COMMIT
+    P-->>B: P1001 після повторної перевірки залишку
+    B->>P: ROLLBACK

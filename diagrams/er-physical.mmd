@@ -1,0 +1,234 @@
+erDiagram
+    api_employees {
+        int8 id PK
+        text username
+        int8 master_id FK
+        text role_name
+        bytea password_salt
+        bytea password_hash
+        bool is_active
+    }
+    app_master_identities {
+        name login_role PK
+        int8 master_id FK
+    }
+    clients {
+        int8 id PK
+        text full_name
+        text phone
+    }
+    devices {
+        int8 id PK
+        text serial_number
+        int8 model_id FK
+    }
+    diagnostics {
+        int8 id PK
+        int8 repair_id FK
+        int8 master_id FK
+        text findings
+        timestamptz diagnosed_at
+        tsvector findings_search
+    }
+    estimate_items {
+        int8 id PK
+        int8 estimate_version_id FK
+        text position_type
+        int8 service_id FK
+        int8 part_id FK
+        int4 quantity
+        numeric unit_price
+    }
+    estimate_versions {
+        int8 id PK
+        int8 repair_order_id FK
+        int4 version_number
+        int8 created_by_master_id FK
+        text comment
+        numeric total_services_amount
+        numeric total_parts_amount
+        numeric total_amount
+        bool is_approved
+        timestamptz approved_at
+        timestamptz created_at
+        timestamptz finalized_at
+        int8 approved_by_master_id FK
+    }
+    idempotency_keys {
+        text operation PK
+        text request_key PK
+        jsonb request_body
+        jsonb response_body
+        timestamptz created_at
+    }
+    laptop_models {
+        int8 id PK
+        text manufacturer
+        text model_code
+        text display_name
+    }
+    masters {
+        int8 id PK
+        text full_name
+        text email
+    }
+    part_reservations {
+        int8 id PK
+        int8 repair_id FK
+        int8 part_id FK
+        int4 qty
+        text state
+        timestamptz reserved_at
+        timestamptz closed_at
+    }
+    parts_catalog {
+        int8 id PK
+        text sku
+        text part_name
+        numeric list_price
+        int4 warranty_days
+    }
+    repair_assignment_history {
+        int8 id PK
+        int8 repair_order_id FK
+        int8 old_master_id FK
+        int8 new_master_id FK
+        int8 changed_by_master_id FK
+        text changed_by_role
+        timestamptz changed_at
+        bool is_backfilled
+    }
+    repair_orders {
+        int8 id PK
+        int8 device_id FK
+        int8 client_id FK
+        int8 master_id FK
+        text complaint
+        text status
+        timestamptz opened_at
+        timestamptz closed_at
+        int4 row_version
+        tsvector complaint_search
+    }
+    repair_part_batch_allocations {
+        int8 repair_part_id PK, FK
+        int8 batch_id PK, FK
+        int4 qty
+    }
+    repair_part_needs {
+        int8 repair_id PK, FK
+        int8 part_id PK, FK
+        int4 needed_qty
+    }
+    repair_parts {
+        int8 id PK
+        int8 reservation_id FK
+        timestamptz installed_at
+        numeric unit_price
+        date warranty_until
+        numeric actual_parts_cost
+    }
+    repair_services {
+        int8 id PK
+        int8 repair_id FK
+        int8 service_id FK
+        int8 master_id FK
+        timestamptz performed_at
+        numeric unit_price
+        int4 warranty_days
+    }
+    repair_status_history {
+        int8 id PK
+        int8 repair_order_id FK
+        text old_status
+        text new_status
+        int8 changed_by_master_id FK
+        text changed_by_role
+        timestamptz changed_at
+        bool is_backfilled
+    }
+    services_catalog {
+        int8 id PK
+        text service_code
+        text service_name
+        numeric list_price
+        int4 warranty_days
+    }
+    stock_batches {
+        int8 id PK
+        int8 part_id FK
+        text supplier
+        text invoice_number
+        timestamptz received_at
+        int4 initial_qty
+        int4 remaining_qty
+        numeric purchase_cost
+        int8 receipt_movement_id FK
+    }
+    stock_movements {
+        int8 id PK
+        text movement_type
+        int8 master_id FK
+        timestamptz moved_at
+        int8 received_part_id FK
+        int4 received_qty
+        int8 reservation_id FK
+        text reason
+    }
+    warehouse_stock {
+        int8 part_id PK, FK
+        int4 physical_qty
+        int4 reserved_qty
+    }
+    warranty_claim_batch_allocations {
+        int8 repair_id PK, FK
+        int8 batch_id PK, FK
+        int4 qty
+    }
+    warranty_claims {
+        int8 repair_id PK, FK
+        int8 repair_part_id FK
+        int8 repair_service_id FK
+        int4 claimed_qty
+    }
+    clients ||--o{ repair_orders : client_id
+    devices ||--o{ repair_orders : device_id
+    estimate_versions ||--o{ estimate_items : estimate_version_id
+    laptop_models ||--o{ devices : model_id
+    masters ||--o{ api_employees : master_id
+    masters ||--o{ app_master_identities : master_id
+    masters ||--o{ diagnostics : master_id
+    masters o|--o{ estimate_versions : approved_by_master_id
+    masters ||--o{ estimate_versions : created_by_master_id
+    masters o|--o{ repair_assignment_history : changed_by_master_id
+    masters o|--o{ repair_assignment_history : new_master_id
+    masters o|--o{ repair_assignment_history : old_master_id
+    masters o|--o{ repair_orders : master_id
+    masters ||--o{ repair_services : master_id
+    masters o|--o{ repair_status_history : changed_by_master_id
+    masters ||--o{ stock_movements : master_id
+    part_reservations ||--o| repair_parts : reservation_id
+    part_reservations o|--o{ stock_movements : reservation_id
+    parts_catalog o|--o{ estimate_items : part_id
+    parts_catalog ||--o{ repair_part_needs : part_id
+    parts_catalog ||--o| warehouse_stock : part_id
+    repair_orders ||--o{ diagnostics : repair_id
+    repair_orders ||--o{ estimate_versions : repair_order_id
+    repair_orders ||--o{ part_reservations : repair_id
+    repair_orders ||--o{ repair_assignment_history : repair_order_id
+    repair_orders ||--o{ repair_part_needs : repair_id
+    repair_orders ||--o{ repair_services : repair_id
+    repair_orders ||--o{ repair_status_history : repair_order_id
+    repair_orders ||--o| warranty_claims : repair_id
+    repair_parts ||--o{ repair_part_batch_allocations : repair_part_id
+    repair_parts o|--o| warranty_claims : repair_part_id
+    repair_services o|--o| warranty_claims : repair_service_id
+    services_catalog o|--o{ estimate_items : service_id
+    services_catalog ||--o{ repair_services : service_id
+    stock_batches ||--o{ repair_part_batch_allocations : batch_id
+    stock_batches ||--o{ warranty_claim_batch_allocations : batch_id
+    stock_movements o|--o| stock_batches : receipt_movement_id
+    warehouse_stock ||--o{ part_reservations : part_id
+    warehouse_stock ||--o{ stock_batches : part_id
+    warehouse_stock o|--o{ stock_movements : received_part_id
+    warranty_claims ||--o{ warranty_claim_batch_allocations : repair_id

@@ -1,49 +1,70 @@
 \set ON_ERROR_STOP on
 SELECT pg_advisory_lock(55814, 2);
 
+SELECT to_regclass('public.repair_orders') IS NULL AS needs_001 \gset
+\if :needs_001
+\ir ../sql/001_schema.sql
+\endif
+
+SELECT NOT EXISTS (SELECT FROM pg_trigger WHERE tgname = 'repair_service_before_insert'
+                   AND tgrelid = 'public.repair_services'::regclass) AS needs_002 \gset
+\if :needs_002
+\ir ../sql/002_procedures_triggers.sql
+\endif
+
+SELECT to_regclass('public.v_repair_orders') IS NULL AS needs_003 \gset
+\if :needs_003
+\ir ../sql/003_views.sql
+\endif
+
+SELECT NOT EXISTS (SELECT FROM public.devices WHERE serial_number = 'SC-NB-001') AS needs_004 \gset
+\if :needs_004
+\ir ../sql/004_seed.sql
+\endif
+
 SELECT to_regclass('public.estimate_versions') IS NULL AS needs_005 \gset
 \if :needs_005
-\i /docker-entrypoint-initdb.d/005_estimates_and_audit.sql
+\ir ../sql/005_estimates_and_audit.sql
 \endif
 
 SELECT to_regprocedure('public.sp_release_reservation(bigint,text)') IS NULL AS needs_006 \gset
 \if :needs_006
-\i /docker-entrypoint-initdb.d/006_procedures_triggers_v2.sql
+\ir ../sql/006_procedures_triggers_v2.sql
 \endif
 
 SELECT to_regclass('public.v_repair_estimates_comparison') IS NULL AS needs_007 \gset
 \if :needs_007
-\i /docker-entrypoint-initdb.d/007_views_v2.sql
+\ir ../sql/007_views_v2.sql
 \endif
 
 SELECT to_regprocedure('public.sp_update_estimate_item(bigint,bigint,integer,numeric)') IS NULL AS needs_008 \gset
 \if :needs_008
-\i /docker-entrypoint-initdb.d/008_audit_demo_cases.sql
+\ir ../sql/008_audit_demo_cases.sql
 \endif
 
 SELECT to_regclass('public.stock_batches') IS NULL AS needs_009 \gset
 \if :needs_009
-\i /docker-entrypoint-initdb.d/009_stock_fifo.sql
+\ir ../sql/009_stock_fifo.sql
 \endif
 
 SELECT to_regclass('public.idempotency_keys') IS NULL AS needs_010 \gset
 \if :needs_010
-\i /docker-entrypoint-initdb.d/010_concurrency.sql
+\ir ../sql/010_concurrency.sql
 \endif
 
 SELECT to_regclass('public.app_master_identities') IS NULL AS needs_011 \gset
 \if :needs_011
-\i /docker-entrypoint-initdb.d/011_permissions.sql
+\ir ../sql/011_permissions.sql
 \endif
 
 SELECT to_regprocedure('public.find_similar_repairs(bigint,text,integer)') IS NULL AS needs_012 \gset
 \if :needs_012
-\i /docker-entrypoint-initdb.d/012_diagnostics_search.sql
+\ir ../sql/012_diagnostics_search.sql
 \endif
 
 SELECT obj_description('public.bump_repair_row_version()'::regprocedure, 'pg_proc') IS NULL AS needs_013 \gset
 \if :needs_013
-\i /docker-entrypoint-initdb.d/013_order_guards.sql
+\ir ../sql/013_order_guards.sql
 \endif
 
 SELECT NOT EXISTS (
@@ -51,25 +72,35 @@ SELECT NOT EXISTS (
     AND table_name = 'v_supplier_defect_rate' AND column_name = 'supplier_warranty_return_pct'
 ) AS needs_014 \gset
 \if :needs_014
-\i /docker-entrypoint-initdb.d/014_analytics.sql
+\ir ../sql/014_analytics.sql
 \endif
 
 SELECT to_regclass('public.warranty_claim_batch_allocations') IS NULL AS needs_015 \gset
 \if :needs_015
-\i /docker-entrypoint-initdb.d/015_warranty_batch_attribution.sql
+\ir ../sql/015_warranty_batch_attribution.sql
 \endif
 
 SELECT to_regclass('public.api_employees') IS NULL AS needs_016 \gset
 \if :needs_016
-\i /docker-entrypoint-initdb.d/016_employee_access.sql
+\ir ../sql/016_employee_access.sql
 \endif
 
 SELECT obj_description('public.guard_warranty_batch_allocation()'::regprocedure, 'pg_proc') IS NULL AS needs_017 \gset
 \if :needs_017
-\i /docker-entrypoint-initdb.d/017_warranty_concurrency.sql
+\ir ../sql/017_warranty_concurrency.sql
+\endif
+
+-- Rotate the local Docker administrator's initial password on reused volumes, too.
+\getenv docker_admin_password POSTGRES_PASSWORD
+\if :{?docker_admin_password}
+SELECT format('ALTER ROLE %I PASSWORD %L', current_user, :'docker_admin_password') \gexec
 \endif
 
 \getenv gateway_password APP_GATEWAY_PASSWORD
+\if :{?gateway_password}
 ALTER ROLE app_gateway PASSWORD :'gateway_password';
+\endif
+
+REVOKE CREATE ON SCHEMA public FROM app_routine_owner;
 
 SELECT pg_advisory_unlock(55814, 2);

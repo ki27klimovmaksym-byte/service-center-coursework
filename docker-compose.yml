@@ -6,15 +6,16 @@ services:
     environment:
       POSTGRES_DB: service_center
       POSTGRES_USER: service_center
-      POSTGRES_PASSWORD: local_service_center
-      APP_GATEWAY_PASSWORD: ${SERVICE_CENTER_API_DB_PASSWORD:-local_service_gateway}
+      POSTGRES_PASSWORD: ${SERVICE_CENTER_DB_PASSWORD:?run make local-env}
+      APP_GATEWAY_PASSWORD: ${SERVICE_CENTER_API_DB_PASSWORD:?run make local-env}
       POSTGRES_INITDB_ARGS: "--auth-local=trust --auth-host=scram-sha-256"
       TZ: Europe/Kyiv
     ports:
       - "127.0.0.1:${SERVICE_CENTER_DB_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./sql:/project/sql:ro
+      - ./scripts:/project/scripts:ro
       - ./tests:/tests:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "service_center", "-d", "service_center"]
@@ -29,7 +30,7 @@ services:
       DB_HOST: db
       DB_NAME: service_center
       DB_USER: app_gateway
-      DB_PASSWORD: ${SERVICE_CENTER_API_DB_PASSWORD:-local_service_gateway}
+      DB_PASSWORD: ${SERVICE_CENTER_API_DB_PASSWORD:?run make local-env}
     ports:
       - "127.0.0.1:${SERVICE_CENTER_API_PORT:-58000}:8000"
     depends_on:

@@ -1,0 +1,28 @@
+\set ON_ERROR_STOP on
+-- Run on a local database or a disposable Neon branch. ROLLBACK restores the original index.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+-- Increase the test cardinality so the planner can see when a GIN scan pays off.
+INSERT INTO public.devices (serial_number, model_id)
+SELECT 'PLAN-' || upper(substr(md5('serial-search-plan-' || n), 1, 10)), m.id
+FROM generate_series(1, 15000) AS series(n)
+CROSS JOIN (SELECT id FROM public.laptop_models ORDER BY id LIMIT 1) m;
+ANALYZE public.devices;
+SELECT '%' || substr(serial_number, 5, 6) || '%' AS serial_pattern
+FROM public.devices WHERE serial_number LIKE 'MKP-%' ORDER BY serial_number LIMIT 1 \gset
+DROP INDEX public.devices_serial_trgm_idx;
+SELECT count(*) AS measured_devices FROM public.devices;
+
+\echo 'До індексу'
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, serial_number FROM public.devices
+WHERE serial_number ILIKE :'serial_pattern';
+
+CREATE INDEX devices_serial_trgm_idx ON public.devices USING gin (serial_number gin_trgm_ops);
+
+\echo 'Після індексу'
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, serial_number FROM public.devices
+WHERE serial_number ILIKE :'serial_pattern';
+
+ROLLBACK;
